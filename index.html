@@ -777,7 +777,11 @@ function renderWheelInfo(){
   for (const r of rows) if (r.w !== W.week && resultFor(r.w)) prev = r;
   const box = $('lastResult');
   box.hidden = !prev;
-  if (prev) box.innerHTML = `Week ${prev.w}: <b>${esc(resultFor(prev.w))}</b> · ${esc(S.rosters[prev.rid]?.team || '')} · sits out until Week ${prev.w + COOLDOWN + 1}`;
+  if (prev){
+    const name = resultFor(prev.w);
+    const tail = PUNISHMENTS.includes(name) ? `that punishment is off the wheel until Week ${prev.w + COOLDOWN + 1}` : 'that punishment has since been retired from the wheel';
+    box.innerHTML = `Week ${prev.w}: <b>${esc(name)}</b>, spun by ${esc(S.rosters[prev.rid]?.team || '')} · ${tail}`;
+  }
 }
 async function spinWheel(){
   if (!W.pw || W.spinning || W.saved || W.week == null || !W.loaded || W.state !== 'ready') return;
