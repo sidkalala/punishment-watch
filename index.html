@@ -576,7 +576,7 @@ async function refresh(){
 }
 
 /* ---------- punishment wheel ---------- */
-const PUNISHMENTS = ['Weather Pledge', 'Wax Strip', 'Anatomy White Coat', 'Attend M1 SAS', 'Hot chip/pepper in class', 'Beer Shotgun', 'No devices HS', 'Egg Smash', 'Dollys Corner', 'Lake Jump', 'Morning Lecture Medium Pizza', 'MCCB Pledge'];
+const PUNISHMENTS = ['Weather Pledge', 'Wax Strip', 'Anatomy White Coat', 'Hot chip/pepper in class', 'Beer Shotgun', 'No devices HS', 'Egg Smash', 'Lake Jump', 'Morning Lecture Medium Pizza', 'MCCB Pledge'];
 // Shared spin database. Its security rules are what actually enforce the passwords,
 // one spin per week, and master-only resets; the hashes below only give instant feedback.
 const FS_PROJECT = 'punishment-watch';
@@ -697,7 +697,7 @@ function renderWheel(){
   }).join('');
   $('strikeHint').textContent = saved ? `Struck: ${saved.removed.length ? saved.removed.join(', ') : 'none'}`
     : canEdit ? `Tap to strike up to ${MAX_STRIKES} · ${W.removed.size} of ${MAX_STRIKES} struck · ${activeIdx().length} on the wheel`
-    : `${activeIdx().length} on the wheel${bl.size ? ` · ${bl.size} sitting out` : ''}`;
+    : `${activeIdx().length} on the wheel${[...bl.keys()].filter(n => PUNISHMENTS.includes(n)).length ? ` · ${[...bl.keys()].filter(n => PUNISHMENTS.includes(n)).length} sitting out` : ''}`;
   $('lockForm').hidden = !!W.pw || !!saved || !ready;
   $('spinBtn').hidden = !W.pw || !!done || !ready;
   $('spinBtn').disabled = spinning || W.week == null || !W.loaded;
