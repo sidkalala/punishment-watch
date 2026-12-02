@@ -634,7 +634,9 @@ function blockedFor(week){
   for (let w = Math.max(1, week - COOLDOWN); w < week; w++){ const r = resultFor(w); if (r) m.set(r, w + COOLDOWN + 1); }
   return m;
 }
-const activeIdx = () => { const rem = new Set(W.saved ? W.saved.removed : [...W.removed]), bl = blockedFor(W.week); return PUNISHMENTS.filter(p => !rem.has(p) && !bl.has(p)); };
+// Paused punishments stay listed but can't be struck or landed on until they're taken out of this set.
+const PAUSED = new Set(['MCCB Pledge']);
+const activeIdx = () => { const rem = new Set(W.saved ? W.saved.removed : [...W.removed]), bl = blockedFor(W.week); return PUNISHMENTS.filter(p => !rem.has(p) && !bl.has(p) && !PAUSED.has(p)); };
 // wheel angle that puts the pointer on the saved result (jitter 0.5 = slice center)
 function angleFor(result, jitter = 0.5){
   const idx = activeIdx(), k = idx.indexOf(result);
@@ -690,6 +692,7 @@ function renderWheel(){
   const bl = blockedFor(W.week);
   $('plist').innerHTML = PUNISHMENTS.map(p => {
     const until = bl.get(p);
+    if (PAUSED.has(p)) return `<button type="button" class="pbtn blocked" data-p="${esc(p)}" disabled>${esc(p)}<span class="until">Paused for now</span></button>`;
     if (until) return `<button type="button" class="pbtn blocked" data-p="${esc(p)}" disabled>${esc(p)}<span class="until">Unavailable until Week ${until}</span></button>`;
     const struck = saved ? saved.removed.includes(p) : W.removed.has(p), won = done && saved.result === p;
     const can = canEdit && (struck || W.removed.size < MAX_STRIKES);
@@ -697,7 +700,7 @@ function renderWheel(){
   }).join('');
   $('strikeHint').textContent = saved ? `Struck: ${saved.removed.length ? saved.removed.join(', ') : 'none'}`
     : canEdit ? `Tap to strike up to ${MAX_STRIKES} · ${W.removed.size} of ${MAX_STRIKES} struck · ${activeIdx().length} on the wheel`
-    : `${activeIdx().length} on the wheel${[...bl.keys()].filter(n => PUNISHMENTS.includes(n)).length ? ` · ${[...bl.keys()].filter(n => PUNISHMENTS.includes(n)).length} sitting out` : ''}`;
+    : `${activeIdx().length} on the wheel${[...bl.keys()].filter(n => PUNISHMENTS.includes(n) && !PAUSED.has(n)).length ? ` · ${[...bl.keys()].filter(n => PUNISHMENTS.includes(n) && !PAUSED.has(n)).length} sitting out` : ''}${[...PAUSED].filter(n => PUNISHMENTS.includes(n)).length ? ` · ${[...PAUSED].filter(n => PUNISHMENTS.includes(n)).length} paused` : ''}`;
   $('lockForm').hidden = !!W.pw || !!saved || !ready;
   $('spinBtn').hidden = !W.pw || !!done || !ready;
   $('spinBtn').disabled = spinning || W.week == null || !W.loaded;
@@ -863,4 +866,4 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 loadStatic().then(refresh).catch(err => { const b = $('banner'); b.hidden = false; b.textContent = `Couldn't load the league (${err.message}). Check your connection and reload.`; });
 </script>
 </body>
-<!-- wk-fix-12-02 --></html>
+<!-- pause-12-02 --></html>
