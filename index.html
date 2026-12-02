@@ -576,7 +576,7 @@ async function refresh(){
 }
 
 /* ---------- punishment wheel ---------- */
-const PUNISHMENTS = ['Weather Pledge', 'Wax Strip', 'Anatomy White Coat', 'Hot chip/pepper in class', 'Beer Shotgun', 'No devices HS', 'Egg Smash', 'Lake Jump', 'Morning Lecture Medium Pizza', 'MCCB Pledge'];
+const PUNISHMENTS = ['Weather Pledge', 'Wax Strip', 'Hot chip/pepper in class', 'Beer Shotgun', 'Egg Smash', 'Lake Jump', 'Morning Lecture Medium Pizza', 'MCCB Pledge'];
 // Shared spin database. Its security rules are what actually enforce the passwords,
 // one spin per week, and master-only resets; the hashes below only give instant feedback.
 const FS_PROJECT = 'punishment-watch';
@@ -863,4 +863,4 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 loadStatic().then(refresh).catch(err => { const b = $('banner'); b.hidden = false; b.textContent = `Couldn't load the league (${err.message}). Check your connection and reload.`; });
 </script>
 </body>
-</html>
+<!-- wk-fix-12-02 --></html>
