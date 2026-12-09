@@ -665,12 +665,12 @@ function simulatePlayoffs(){
   const sd = weekly.map((a, i) => a.length < 3 ? 25 : Math.max(15, Math.sqrt(a.reduce((x, y) => x + (y - mu[i]) ** 2, 0) / (a.length - 1))));
   const random = weeks.some(x => !x.cur) || teams.some(t => t.totals && t.totals.length > 1);
   const runs = random ? SIMS : 1;
-  const mk = () => ({c: 0, po: 0, lo: 0});
-  const po = new Uint32Array(n), lo = new Uint32Array(n), seed = teams.map(() => new Uint32Array(n));
+  const mk = () => ({c: 0, po: 0, lo: 0, lt: 0});
+  const po = new Uint32Array(n), lo = new Uint32Array(n), lt = new Uint32Array(n), seed = teams.map(() => new Uint32Array(n));
   const cond = teams.map(() => [mk(), mk(), mk(), mk()]);
   const effW = teams.map(() => teams.map(() => [mk(), mk()])), effM = teams.map(() => teams.map(() => [mk(), mk()]));
   const w = new Float64Array(n), pf = new Float64Array(n), sc = new Float64Array(n), sorted = new Float64Array(n);
-  const order = Array.from({length: n}, (_, i) => i), h2h = new Int8Array(n), medW = new Int8Array(n), inPo = new Uint8Array(n), inLo = new Uint8Array(n);
+  const order = Array.from({length: n}, (_, i) => i), h2h = new Int8Array(n), medW = new Int8Array(n), inPo = new Uint8Array(n), inLo = new Uint8Array(n), inLt = new Uint8Array(n);
   for (let k = 0; k < runs; k++){
     w.set(wins0); pf.set(pf0);
     for (const wk of weeks){
@@ -681,11 +681,11 @@ function simulatePlayoffs(){
       for (let i = 0; i < n; i++){ const above = sc[i] > med ? 1 : 0; w[i] += above; if (wk.cur) medW[i] = above; }
     }
     order.sort((a, b) => w[b] - w[a] || pf[b] - pf[a]);
-    inPo.fill(0); inLo.fill(0);
-    for (let r = 0; r < n; r++){ const i = order[r]; seed[i][r]++; if (r < N){ po[i]++; inPo[i] = 1; } if (r >= n - N){ lo[i]++; inLo[i] = 1; } }
+    inPo.fill(0); inLo.fill(0); inLt.fill(0);
+    for (let r = 0; r < n; r++){ const i = order[r]; seed[i][r]++; if (r < N){ po[i]++; inPo[i] = 1; } if (r >= n - N){ lo[i]++; inLo[i] = 1; } if (r === n - 1){ lt[i]++; inLt[i] = 1; } }
     if (weeks[0] && weeks[0].cur) for (let i = 0; i < n; i++){
-      const c = cond[i][(h2h[i] << 1) | medW[i]]; c.c++; c.po += inPo[i]; c.lo += inLo[i];
-      for (let j = 0; j < n; j++){ if (j === i) continue; const e = effW[i][j][h2h[j]]; e.c++; e.po += inPo[i]; e.lo += inLo[i]; const f = effM[i][j][medW[j]]; f.c++; f.po += inPo[i]; f.lo += inLo[i]; }
+      const c = cond[i][(h2h[i] << 1) | medW[i]]; c.c++; c.po += inPo[i]; c.lo += inLo[i]; c.lt += inLt[i];
+      for (let j = 0; j < n; j++){ if (j === i) continue; const e = effW[i][j][h2h[j]]; e.c++; e.po += inPo[i]; e.lo += inLo[i]; e.lt += inLt[i]; const f = effM[i][j][medW[j]]; f.c++; f.po += inPo[i]; f.lo += inLo[i]; f.lt += inLt[i]; }
     }
   }
   // what is settled no matter what: each remaining week is worth at most two wins
@@ -695,11 +695,13 @@ function simulatePlayoffs(){
     po: left === 0 ? po[i] === runs : count(j => j !== i && maxW(j) >= minW(i)) < N,
     noPo: left === 0 ? po[i] === 0 : count(j => j !== i && minW(j) > maxW(i)) >= N,
     lo: left === 0 ? lo[i] === runs : count(j => j !== i && minW(j) > maxW(i)) >= n - N,
-    noLo: left === 0 ? lo[i] === 0 : count(j => j !== i && maxW(j) < minW(i)) >= N
+    noLo: left === 0 ? lo[i] === 0 : count(j => j !== i && maxW(j) < minW(i)) >= N,
+    lt: left === 0 ? lt[i] === runs : count(j => j !== i && minW(j) > maxW(i)) >= n - 1,
+    noLt: left === 0 ? lt[i] === 0 : count(j => j !== i && maxW(j) < minW(i)) >= 1
   }));
   const now = Array.from({length: n}, (_, i) => i).sort((a, b) => wins0[b] - wins0[a] || pf0[b] - pf0[a]);
   const rankNow = new Int16Array(n); now.forEach((i, r) => rankNow[i] = r);
-  return {teams, n, N, runs, random, weeks, left, end, wins0, pf0, played: lastBase - start + 1, po, lo, seed, cond, effW, effM, opp, proven, now, rankNow};
+  return {teams, n, N, runs, random, weeks, left, end, wins0, pf0, played: lastBase - start + 1, po, lo, lt, seed, cond, effW, effM, opp, proven, now, rankNow};
 }
 function poPct(c, runs, provenYes, provenNo){
   if (c === runs) return provenYes ? '100%' : '>99.9%';
@@ -711,7 +713,7 @@ const pctWord = x => x >= 0.995 ? '>99%' : x < 0.005 ? '<1%' : `${Math.round(x *
 const recOf = (R, i) => `${R.wins0[i]}-${R.played * 2 - R.wins0[i]}`;
 function poScenario(R, i){
   const t = R.teams[i], n = R.n, N = R.N, runs = R.runs, pr = R.proven[i], r = R.rankNow[i];
-  const pPo = R.po[i] / runs, pLo = R.lo[i] / runs;
+  const pPo = R.po[i] / runs, pLo = R.lo[i] / runs, pLt = R.lt[i] / runs;
   const out = [];
   const inTop = r < N, inBot = r >= n - N;
   const lineTeam = inTop ? R.now[N] : R.now[N - 1];            // first team out, or last team in
@@ -723,6 +725,8 @@ function poScenario(R, i){
   else {
     pos += inTop ? `Holding a playoff spot: ${gap(i, lineTeam)}, the first team out. ` : `${cap(gap(i, lineTeam))}, who holds the last playoff spot. `;
     pos += inBot ? `In the loser bracket as it stands: ${gap(i, loLine)}, the last safe team. ` : `${cap(gap(i, loLine))}, who is first into the loser bracket. `;
+    if (r === n - 1) pos += `Last in the league right now: ${gap(i, R.now[n - 2])}. `;
+    else if (R.lt[i] > 0 || pr.lt) pos += `${cap(gap(i, R.now[n - 1]))}, who is last right now. `;
     pos += `${R.left} week${R.left === 1 ? '' : 's'} left, two results a week (head-to-head and versus the league median).`;
   }
   out.push(`<div class="scen">${pos}</div>`);
@@ -731,10 +735,11 @@ function poScenario(R, i){
   if (pr.noPo) settled.push('<strong>Out of the playoffs.</strong>');
   if (pr.lo) settled.push('<strong>Locked into the loser bracket.</strong>');
   if (pr.noLo && !pr.po) settled.push('<strong>Safe from the loser bracket.</strong>');
+  if (pr.lt) settled.push('<strong>Finishing last in the regular season.</strong>');
   if (settled.length) out.push(`<div class="scen${pr.lo ? ' hot-s' : ''}">${settled.join(' ')}${pr.po && R.left > 0 ? ` Likely seed: ${topSeeds(R, i)}.` : ''}</div>`);
   const cur = R.weeks[0] && R.weeks[0].cur, o = R.opp[i];
-  const race = (label, key, want, provenDone) => {
-    if (provenDone || !cur) return;
+  const race = (label, key, want, overall, gainWord) => {
+    if (!cur) return;
     const c = R.cond[i], g = k => c[k].c ? c[k][key] / c[k].c : null;
     const oppName = o >= 0 ? esc(R.teams[o].team) : 'the opponent';
     const cells = [[3, `Beat ${oppName} + top-half score`], [2, `Beat ${oppName} + bottom-half score`], [1, `Lose + top-half score`], [0, `Lose + bottom-half score`]]
@@ -752,10 +757,11 @@ function poScenario(R, i){
     }
     rivals.sort((a, b) => b.gain - a.gain);
     const top = rivals.slice(0, 4);
-    out.push(`<div class="scen${want ? '' : ' hot-s'}"><strong>${label}</strong> (${pctWord(want ? pPo : pLo)} overall). Odds by how this week goes for ${esc(t.team)}:</div><div class="condgrid">${cells}</div>${top.length ? `<div class="scen">Root for: <ul>${top.map(x => `<li>${x.txt} <span class="muted">(+${Math.round(x.gain * 100)}% ${want ? 'playoff' : 'safety'} odds)</span></li>`).join('')}</ul></div>` : ''}`);
+    out.push(`<div class="scen${want ? '' : ' hot-s'}"><strong>${label}</strong> (${pctWord(overall)} overall). Odds by how this week goes for ${esc(t.team)}:</div><div class="condgrid">${cells}</div>${top.length ? `<div class="scen">Root for: <ul>${top.map(x => `<li>${x.txt} <span class="muted">(+${Math.round(x.gain * 100)}% ${gainWord} odds)</span></li>`).join('')}</ul></div>` : ''}`);
   };
-  if (!pr.po && !pr.noPo) race('Playoff race', 'po', true, false);
-  if (!pr.lo && !pr.noLo) race('Loser-bracket race', 'lo', false, false);
+  if (!pr.po && !pr.noPo) race('Playoff race', 'po', true, pPo, 'playoff');
+  if (!pr.lo && !pr.noLo) race('Loser-bracket race', 'lo', false, pLo, 'safety');
+  if (!pr.lt && R.lt[i] > 0) race('Last-place race', 'lt', false, pLt, 'escape');
   return out.join('');
 }
 function topSeeds(R, i){
@@ -773,6 +779,8 @@ function renderPlayoffs(){
   const bubble = R.now.filter(i => R.po[i] > 0 && R.po[i] < runs && !R.proven[i].po && !R.proven[i].noPo);
   const danger = R.now.filter(i => R.lo[i] > 0 && R.lo[i] < runs && !R.proven[i].lo && !R.proven[i].noLo);
   const chip = i => `<div class="chaser"><span style="min-width:0;overflow-wrap:anywhere">${esc(R.teams[i].team)} <span class="muted">· ${recOf(R, i)}</span></span><span class="num">${poPct(R.po[i], runs, R.proven[i].po, R.proven[i].noPo)}</span></div>`;
+  const last = R.now.filter(i => (R.lt[i] > 0 || R.proven[i].lt) && !R.proven[i].noLt).sort((a, b) => R.lt[b] - R.lt[a]);
+  const chipLt = i => `<div class="chaser"><span style="min-width:0;overflow-wrap:anywhere">${esc(R.teams[i].team)} <span class="muted">· ${recOf(R, i)}</span></span><span class="num">${poPct(R.lt[i], runs, R.proven[i].lt, R.proven[i].noLt)}</span></div>`;
   const chipLo = i => `<div class="chaser"><span style="min-width:0;overflow-wrap:anywhere">${esc(R.teams[i].team)} <span class="muted">· ${recOf(R, i)}</span></span><span class="num">${poPct(R.lo[i], runs, R.proven[i].lo, R.proven[i].noLo)}</span></div>`;
   $('poHead').innerHTML = `<div class="hot" style="border-top-color:var(--turf)">
     <div>
@@ -784,11 +792,13 @@ function renderPlayoffs(){
     <div class="chasers">
       <div class="label">${danger.length ? 'Loser-bracket sweat' : 'Loser bracket'}</div>
       ${danger.length ? danger.slice(0, 6).map(chipLo).join('') : `<div class="muted">${R.left === 0 ? 'Set.' : 'Nothing in doubt.'}</div>`}
+      ${last.length ? `<div class="label" style="margin-top:10px">Regular-season last place</div>${last.slice(0, 6).map(chipLt).join('')}` : ''}
     </div></div>`;
   const rows = R.now.map((i, r) => {
     const t = R.teams[i], pr = R.proven[i], o = R.opp[i];
     const pPo = R.po[i] / runs * 100, pLo = R.lo[i] / runs * 100;
     const tag = pr.po ? '<span class="tag good">Clinched</span>' : pr.lo ? '<span class="tag bad">Loser bracket</span>' : pr.noPo && pr.noLo ? '<span class="tag">Nothing to play for</span>' : pr.noPo ? '<span class="tag">Out of playoffs</span>' : pr.noLo ? '<span class="tag">Safe from loser bracket</span>' : '';
+    const ltTag = pr.lt ? ' <span class="tag bad">Last place</span>' : (R.lt[i] > 0 && !pr.noLt) ? ` <span class="tag${R.lt[i] / runs >= 0.25 ? ' bad' : ''}">Last place ${poPct(R.lt[i], runs, false, false)}</span>` : '';
     let wk = '';
     if (R.left === 0) wk = '<span>Season complete</span>';
     else if (cur && o >= 0){ const c = R.cond[i], pw = (c[2].c + c[3].c) / runs; wk = `vs <b>${esc(R.teams[o].team)}</b><br>${S.curFinal ? (pw ? 'Won' : 'Lost') : `${pctWord(pw)} to win`} · ${S.curFinal ? ((c[1].c + c[3].c) ? 'above' : 'below') + ' median' : `${pctWord((c[1].c + c[3].c) / runs)} above median`}`; }
@@ -796,7 +806,7 @@ function renderPlayoffs(){
     const cut = r === N - 1 ? ' cutpo' : r === n - N ? ' cutlo' : '';
     return `<details class="${cut.trim()}" data-rid="${t.rid}"${PO.open.has(t.rid) ? ' open' : ''}><summary><div class="prow">
       <div class="rank">${r + 1}</div>
-      <div class="team">${avatar(t)}<div style="min-width:0"><div class="tn">${esc(t.team)} ${tag}</div><div class="sub"><span>@${esc(t.manager)}</span></div></div></div>
+      <div class="team">${avatar(t)}<div style="min-width:0"><div class="tn">${esc(t.team)} ${tag}${ltTag}</div><div class="sub"><span>@${esc(t.manager)}</span></div></div></div>
       <div class="rec">${recOf(R, i)}</div>
       <div class="pf">${fmt(R.pf0[i], 0)}</div>
       <div class="opp">${wk}</div>
@@ -807,7 +817,7 @@ function renderPlayoffs(){
   $('poBoard').innerHTML = `<div class="phead"><span></span><span class="label">Team</span><span class="label r">W-L</span><span class="label r">PF</span><span class="label">This week</span><span class="label r">Playoffs</span><span class="label r">Loser bracket</span></div>${rows}`;
   $('poBoard').querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { const id = +d.dataset.rid; d.open ? PO.open.add(id) : PO.open.delete(id); }));
   $('poFoot').textContent = `Standings through Week ${S.currentWeek - 1}, ordered by wins then points for (Sleeper's tiebreaker). Tap a team for what it needs. Green line = playoff cut, red line = loser-bracket cut.`;
-  $('poNote').innerHTML = `<p><strong>How the odds work:</strong> this week's scores come from the same 20,000 simulations as the Odds tab (official points so far plus each remaining starter's projection). Every simulated week hands out two results per team: the head-to-head game and a win or loss against the league median. Final standings in each simulation decide who is top ${N} and bottom ${N}. "Clinched", "Out" and "Locked" are only shown when no possible set of results could change it.${R.weeks.some(w => !w.cur) ? ' Weeks after this one use each team\'s season average and spread.' : ''}</p>`;
+  $('poNote').innerHTML = `<p><strong>How the odds work:</strong> this week's scores come from the same 20,000 simulations as the Odds tab (official points so far plus each remaining starter's projection). Every simulated week hands out two results per team: the head-to-head game and a win or loss against the league median. Final standings in each simulation decide who is top ${N}, bottom ${N} and dead last. Last-place odds are shown only for teams that finished last in at least one simulation. "Clinched", "Out" and "Locked" are only shown when no possible set of results could change it.${R.weeks.some(w => !w.cur) ? ' Weeks after this one use each team\'s season average and spread.' : ''}</p>`;
 }
 
 /* ---------- punishment wheel ---------- */
@@ -1104,4 +1114,4 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 loadStatic().then(refresh).catch(err => { const b = $('banner'); b.hidden = false; b.textContent = `Couldn't load the league (${err.message}). Check your connection and reload.`; });
 </script>
 </body>
-<!-- playoffs-12-09 --></html>
+<!-- lastplace-12-09 --></html>
