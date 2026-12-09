@@ -576,7 +576,7 @@ async function refresh(){
 }
 
 /* ---------- punishment wheel ---------- */
-const PUNISHMENTS = ['Weather Pledge', 'Wax Strip', 'Hot chip/pepper in class', 'Beer Shotgun', 'Egg Smash', 'Lake Jump', 'Morning Lecture Medium Pizza', 'MCCB Pledge'];
+const PUNISHMENTS = ['Weather Pledge', 'Wax Strip', 'Egg Smash', 'Lake Jump', 'Morning Lecture Medium Pizza'];
 // Shared spin database. Its security rules are what actually enforce the passwords,
 // one spin per week, and master-only resets; the hashes below only give instant feedback.
 const FS_PROJECT = 'punishment-watch';
@@ -635,7 +635,7 @@ function blockedFor(week){
   return m;
 }
 // Paused punishments stay listed but can't be struck or landed on until they're taken out of this set.
-const PAUSED = new Set(['MCCB Pledge']);
+const PAUSED = new Set([]);
 const activeIdx = () => { const rem = new Set(W.saved ? W.saved.removed : [...W.removed]), bl = blockedFor(W.week); return PUNISHMENTS.filter(p => !rem.has(p) && !bl.has(p) && !PAUSED.has(p)); };
 // wheel angle that puts the pointer on the saved result (jitter 0.5 = slice center)
 function angleFor(result, jitter = 0.5){
@@ -866,4 +866,4 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 loadStatic().then(refresh).catch(err => { const b = $('banner'); b.hidden = false; b.textContent = `Couldn't load the league (${err.message}). Check your connection and reload.`; });
 </script>
 </body>
-<!-- pause-12-02 --></html>
+<!-- trim-12-09 --></html>
